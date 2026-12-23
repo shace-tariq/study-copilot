@@ -13,7 +13,7 @@ restart, a Postgres URL.
 
 Checked in December 2026. Free tiers change, so look before you rely on one.
 
-In testing, the process used about 1 GB of memory of its own. Community Cloud lists
+In testing, the container used about 850 MB of memory after a full tour of the app. Community Cloud lists
 [a 2.7 GB maximum](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app).
 
 ## 1. Database (free)

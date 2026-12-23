@@ -204,3 +204,13 @@ def test_sdk_errors_become_readable():
         raise anthropic.APIConnectionError(request=req)
     with pytest.raises(LLMError, match="Could not reach"):
         AnthropicProvider(NS(messages=NS(create=boom))).complete(**ARGS)
+
+
+def test_our_defaults_reach_ragdocs_whatever_is_imported_first():
+    import os
+    import subprocess
+    import sys
+    env = {k: v for k, v in os.environ.items() if not k.startswith("RAG_")}
+    code = "from studyapp import rag; print(rag.rag_settings.rerank_model)"
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, check=True)
+    assert "MiniLM" in out.stdout

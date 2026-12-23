@@ -11,8 +11,9 @@ RUN pip install -r requirements.txt
 RUN python -c "from sentence_transformers import SentenceTransformer, CrossEncoder; \
 SentenceTransformer('BAAI/bge-small-en-v1.5'); CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2')"
 
-RUN useradd -m app && mkdir -p data && chown -R app data .cache
 COPY . .
+# After COPY, which would reset the owner of data/ to root.
+RUN useradd -m app && mkdir -p data && chown -R app data .cache
 USER app
 EXPOSE 7860
 CMD ["sh", "-c", "exec streamlit run ui/app.py --server.port ${PORT:-7860} --server.address 0.0.0.0 --server.headless true"]
