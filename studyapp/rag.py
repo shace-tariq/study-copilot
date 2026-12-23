@@ -1,0 +1,118 @@
+"""Bridge to project 1's `ragdocs` package. Nothing else in the app imports retrieval code.
+
+Each course gets its own Chroma collection, so a search can never return another user's notes.
+"""
+from __future__ import annotations
+
+import re
+import threading
+from dataclasses import replace
+from pathlib import Path
+
+from ragdocs.answer import Answer, answer_question
+from ragdocs.config import settings as rag_settings
+from ragdocs.embed import get_embedder
+from ragdocs.ingest import Chunk, _chunk_id, extract_pages, split_words
+from ragdocs.rerank import get_reranker
+from ragdocs.retrieve import retrieve
+from ragdocs.store import VectorStore
+
+from .config import config
+from .db import Course, Document
+
+TEXT_PAGE_WORDS = 350
+_lock = threading.Lock()  # one index write at a time; Chroma's on-disk store is single-writer
+
+
+# Tests replace these two with tiny fakes.
+def embedder():
+    return get_embedder(rag_settings.embed_model)
+
+
+def reranker():
+    return get_reranker(rag_settings.rerank_model)
+
+
+def _cfg(course_id: int):
+    # Thinking counts towards max_tokens, so leave room for it on top of a short answer.
+    return replace(rag_settings, chroma_dir=config.data_dir / "chroma", collection=f"course_{course_id}",
+                   answer_model=config.fast_model, answer_max_tokens=4000)
+
+
+def _store(course_id: int) -> VectorStore:
+    cfg = _cfg(course_id)
+    return VectorStore(cfg.chroma_dir, cfg.collection)
+
+
+def safe_filename(name: str) -> str:
+    """Drop directories and the characters that would break a [file, p. N] citation."""
+    name = re.sub(r"[\[\],\x00-\x1f<>:\"|?*]+", " ", re.split(r"[\\/]", name)[-1])
+    stem, dot, ext = re.sub(r"\s+", " ", name).strip(" .").rpartition(".")
+    return f"{stem.strip()[:150]}{dot}{ext}"
+
+
+def _text_pages(text: str) -> list[tuple[int, str]]:
+    """Text files have no pages, so cut them into ~350-word ones at paragraph breaks."""
+    pages, cur = [], []
+    for para in re.split(r"\n\s*\n", text):
+        words = para.split()
+        if cur and len(cur) + len(words) > TEXT_PAGE_WORDS:
+            pages.append(" ".join(cur))
+            cur = []
+        cur += words
+    if cur:
+        pages.append(" ".join(cur))
+    return list(enumerate(pages, 1))
+
+
+def read_pages(path: Path) -> list[tuple[int, str]]:
+    if path.suffix.lower() == ".pdf":
+        return extract_pages(path)
+    return _text_pages(path.read_text(encoding="utf-8-sig", errors="replace"))
+
+
+def _index(store: VectorStore, doc: Document) -> int:
+    chunks = [
+        Chunk(_chunk_id(doc.filename, p.number, i, piece), piece, doc.filename, p.number, i)
+        for p in doc.pages
+        for i, piece in enumerate(split_words(p.text, rag_settings.chunk_words, rag_settings.chunk_overlap))
+    ]
+    store.delete_source(doc.filename)
+    if chunks:
+        store.add(chunks, embedder().embed_documents([c.text for c in chunks]))
+    return len(chunks)
+
+
+def index_document(doc: Document) -> int:
+    with _lock:
+        return _index(_store(doc.course_id), doc)
+
+
+def ensure_index(course: Course) -> None:
+    """Rebuild a missing index from the page text in the database (e.g. after a host wiped its disk)."""
+    with _lock:
+        store = _store(course.id)
+        if store.count() == 0:
+            for doc in course.documents:
+                _index(store, doc)
+
+
+def remove_document(course_id: int, filename: str) -> None:
+    with _lock:
+        _store(course_id).delete_source(filename)
+
+
+def drop_course(course_id: int) -> None:
+    with _lock:
+        store = _store(course_id)
+        store.client.delete_collection(store.col.name)
+
+
+def search(course: Course, query: str, k: int | None = None) -> list[dict]:
+    ensure_index(course)
+    return retrieve(query, k, cfg=_cfg(course.id), embedder=embedder(), reranker=reranker(), store=_store(course.id))
+
+
+def answer(course: Course, question: str, client, history: list[dict]) -> Answer:
+    return answer_question(question, cfg=_cfg(course.id), hits=search(course, question), client=client,
+                           history=history)
