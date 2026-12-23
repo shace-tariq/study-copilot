@@ -113,6 +113,6 @@ def search(course: Course, query: str, k: int | None = None) -> list[dict]:
     return retrieve(query, k, cfg=_cfg(course.id), embedder=embedder(), reranker=reranker(), store=_store(course.id))
 
 
-def answer(course: Course, question: str, client, history: list[dict]) -> Answer:
-    return answer_question(question, cfg=_cfg(course.id), hits=search(course, question), client=client,
-                           history=history)
+def answer(course: Course, question: str, client, history: list[dict], hits: list[dict] | None = None) -> Answer:
+    hits = search(course, question) if hits is None else hits
+    return answer_question(question, cfg=_cfg(course.id), hits=hits, client=client, history=history)

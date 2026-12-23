@@ -1,0 +1,5 @@
+# Run by project 3 against this app's real Q&A code. From this folder, with llm-eval-dashboard next to it:
+#   PYTHONPATH=../llm-eval-dashboard python -m evals run eval/suite.yaml
+questions: ../ai-study-assistant/eval/questions.jsonl
+configs:
+  - {name: study-qa, target: "studyapp.evaltarget:answer", concurrency: 1}

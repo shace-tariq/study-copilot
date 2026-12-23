@@ -107,8 +107,9 @@ class OpenAICompatibleProvider:
             reply.problem = LLMError(UNUSABLE)
             return reply
         choice = r.choices[0]
-        return _finish(reply, choice.message.content or "", schema, cut_off=choice.finish_reason == "length",
-                       refused=choice.finish_reason == "content_filter" or bool(getattr(choice.message, "refusal", None)))
+        refused = choice.finish_reason == "content_filter" or bool(getattr(choice.message, "refusal", None))
+        return _finish(reply, choice.message.content or "", schema, refused=refused,
+                       cut_off=choice.finish_reason == "length")
 
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"

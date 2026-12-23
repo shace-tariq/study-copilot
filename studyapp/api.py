@@ -465,7 +465,8 @@ def create_quiz(course_id: int, body: QuizIn, user: User = Depends(current_user)
 @app.get("/courses/{course_id}/quizzes")
 def list_quizzes(course_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     return [{"id": q.id, "title": q.title, "difficulty": q.difficulty, "questions": len(q.questions),
-             "attempts": len(q.attempts), "best": max((a.score for a in q.attempts if a.score is not None), default=None)}
+             "attempts": len(q.attempts),
+             "best": max((a.score for a in q.attempts if a.score is not None), default=None)}
             for q in own(db, Course, course_id, user).quizzes]
 
 

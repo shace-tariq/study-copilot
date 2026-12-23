@@ -75,7 +75,8 @@ class Generated:
     dropped: list[dict] = field(default_factory=list)  # {"item": ..., "problems": [...]}
 
 
-def pick_passages(course: Course, *, topic: str = "", document_ids: list[int] | None = None, search=None) -> list[Passage]:
+def pick_passages(course: Course, *, topic: str = "", document_ids: list[int] | None = None,
+                  search=None) -> list[Passage]:
     """Pages to show the model: the best matches for a topic, else pages spread evenly over the notes."""
     docs = [d for d in course.documents if not document_ids or d.id in document_ids]
     pages = [{"source": d.filename, "page": p.number, "text": p.text} for d in docs for p in d.pages]
