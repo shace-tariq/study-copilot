@@ -11,7 +11,7 @@ flowchart LR
   API --> DB[(Postgres or SQLite<br/>users, notes text, decks,<br/>quizzes, reviews)]
   API --> RAG[ragdocs package<br/><b>Project 1</b>]
   RAG --> VS[(Chroma<br/>one collection per course)]
-  API -->|Q&A, flashcards, tags: Haiku<br/>quizzes, grading: Sonnet| C[Claude API]
+  API -->|Q&A, cards, tags: fast model<br/>quizzes, grading: smart model| C[Claude, Gemini or<br/>OpenAI-compatible API]
   API -->|Urdu notes: POST /predict| CLF[Classifier API<br/><b>Project 4</b>]
   CLF -.serves.-> M[Urdu classifier<br/><b>Project 2</b>]
   E[Eval dashboard<br/><b>Project 3</b>] -.scores Q&A and quizzes<br/>before a release.-> API

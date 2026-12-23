@@ -56,7 +56,8 @@ def _q(**kw):
 def test_item_problems():
     assert item_problems(_q().model_dump(), P, set()) == []
     assert item_problems(_q(answer="Golgi").model_dump(), P, set()) == ["answer is not one of the options"]
-    assert item_problems(_q(options=["A", "a", "b", "c"], answer="b").model_dump(), P, set()) == ["needs 4 different options"]
+    twins = _q(options=["A", "a", "b", "c"], answer="b").model_dump()
+    assert item_problems(twins, P, set()) == ["needs 4 different options"]
     assert item_problems(_q().model_dump(), P, {"what makes atp?"}) == ["duplicate question"]
 
 

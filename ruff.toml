@@ -1,0 +1,8 @@
+line-length = 120
+extend-exclude = ["vendor"]
+[lint]
+select = ["E", "F", "W"]
+
+[lint.per-file-ignores]
+"studyapp/sample_course.py" = ["E501"]  # prose
+"tests/*" = ["E501"]

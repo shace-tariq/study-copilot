@@ -1,0 +1,32 @@
+# docker compose up --build   ->  http://localhost:8501  (API docs at http://localhost:8100/docs)
+services:
+  db:
+    image: postgres:17-alpine
+    environment: {POSTGRES_PASSWORD: study, POSTGRES_DB: study}
+    volumes: ["pg:/var/lib/postgresql/data"]
+    healthcheck: {test: ["CMD", "pg_isready", "-U", "postgres"], interval: 3s, retries: 20}
+
+  api:
+    build: .
+    command: uvicorn studyapp.api:app --host 0.0.0.0 --port 8100
+    env_file: [{path: .env, required: false}]
+    environment:
+      DATABASE_URL: postgresql://postgres:study@db:5432/study
+      # Project 4 running on this machine; harmless if it isn't.
+      CLASSIFIER_URL: ${CLASSIFIER_URL:-http://host.docker.internal:8000}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["data:/app/data"]
+    ports: ["8100:8100"]
+    depends_on: {db: {condition: service_healthy}}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8100/health').raise_for_status()"]
+      interval: 5s
+      retries: 20
+
+  ui:
+    build: .
+    environment: {API_URL: "http://api:8100", PORT: "8501"}
+    ports: ["8501:8501"]
+    depends_on: {api: {condition: service_healthy}}
+
+volumes: {pg: {}, data: {}}
