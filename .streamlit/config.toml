@@ -1,0 +1,19 @@
+[theme]
+primaryColor = "#1f6f78"
+backgroundColor = "#fbfaf7"
+secondaryBackgroundColor = "#eef1ec"
+textColor = "#1d2a2c"
+borderColor = "#d5dbd3"
+showWidgetBorder = true
+baseRadius = "0.5rem"
+headingFont = "Georgia, 'Noto Serif', serif"
+chartCategoricalColors = ["#1f6f78", "#c9772b"]
+
+[server]
+maxUploadSize = 20
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
