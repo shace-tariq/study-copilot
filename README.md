@@ -5,16 +5,18 @@ generated quizzes, and review flashcards on the day you are about to forget them
 
 ![Asking a question and opening the cited page](docs/img/ask.png)
 
+**Code:** [shace-tariq/study-copilot](https://github.com/shace-tariq/study-copilot) · [![CI](https://github.com/shace-tariq/study-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/shace-tariq/study-copilot/actions/workflows/ci.yml)
+
 **Live demo:** not deployed yet (see [DEPLOY.md](DEPLOY.md)). It has a one-click guest account with a sample course.
 
 This is the capstone of a five-project portfolio. It puts the other four to work:
 
 | Project | What it does here |
 |---|---|
-| 1. Chat with your documents | Retrieval and page citations, used as a package |
-| 2. Urdu text classifier | The model behind project 4 |
-| 3. LLM eval dashboard | Scores Q&A and quizzes before a release |
-| 4. MLOps pipeline | The API that tags Urdu notes by subject |
+| 1. [Chat with your documents](https://github.com/shace-tariq/PageCite) | Retrieval and page citations, used as a package |
+| 2. [Urdu text classifier](https://github.com/shace-tariq/urdu-news-classifier) | The model behind project 4 |
+| 3. [LLM eval dashboard](https://github.com/shace-tariq/llm-eval-dashboard) | Scores Q&A and quizzes before a release |
+| 4. [MLOps pipeline](https://github.com/shace-tariq/urdu-mlops-serving) | The API that tags Urdu notes by subject |
 
 ## What it does
 
@@ -47,6 +49,8 @@ The design, data model and trade-offs are on one page: [docs/ARCHITECTURE.md](do
 ## Run it
 
 ```powershell
+git clone https://github.com/shace-tariq/study-copilot ai-study-assistant
+cd ai-study-assistant
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
@@ -86,7 +90,8 @@ Retrieval on the sample course: 21 questions, 8 pages (`python scripts/eval_retr
 Same accuracy, five times faster, and a twelfth of the size, so the small one won. This is a small, easy test:
 one missed question is 5 points, so treat it as a sanity check.
 
-**Answer and quiz quality are not measured yet.** They need a live AI key. With one set:
+**Answer and quiz quality are not measured yet.** They need a live AI key. With one set, and
+[llm-eval-dashboard](https://github.com/shace-tariq/llm-eval-dashboard) cloned next to this folder (named `ai-study-assistant`):
 
 ```bash
 # cited Q&A, scored by project 3 (run from this folder)
