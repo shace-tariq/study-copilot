@@ -43,13 +43,18 @@ def test_upload_ask_and_view_page(client, signup, ai, notes_pdf):
 
     ai.queue = ["One full pass is an epoch [ml.pdf, p. 4]. Bonus [ml.pdf, p. 99]."]
     a = client.post(f"/courses/{cid}/ask", json={"question": "What is an epoch of training data?"}, headers=h).json()
-    assert a["citations"] == [{"source": "ml.pdf", "page": 4}] and not a["refused"]
+    assert a["citations"] == [{"source": "ml.pdf", "page": 4, "quote": a["citations"][0]["quote"]}] and not a["refused"]
     assert ai.calls[-1]["effort"] == "low" and ai.calls[-1]["max_tokens"] >= 4000
+
+    quote = a["citations"][0]["quote"]
+    assert quote == "One full pass over the training data is called an epoch."
 
     ai.queue = ["An epoch is one pass."]  # no citation: must become a refusal
     assert client.post(f"/courses/{cid}/ask", json={"question": "epoch?"}, headers=h).json()["refused"]
 
     r = client.get(f"/courses/{cid}/page", params={"source": "ml.pdf", "page": 4}, headers=h)
+    marked = client.get(f"/courses/{cid}/page", params={"source": "ml.pdf", "page": 4, "quote": quote}, headers=h)
+    assert marked.content != r.content  # the sentence is highlighted
     assert r.headers["content-type"] == "image/png"
     assert client.get(f"/courses/{cid}/page", params={"source": "../x", "page": 1}, headers=h).status_code == 404
 
@@ -116,6 +121,7 @@ def test_demo_works_without_any_ai_key(demo):
 
 def test_come_back_tomorrow(demo, monkeypatch):
     before = demo.get("/review").json()
+    assert next(c for c in before if c["repetitions"] == 0)["next_days"] == {"1": 1, "3": 1, "4": 1, "5": 1}
     for c in before:
         demo.post(f"/cards/{c['id']}/review", json={"quality": 4})
     assert demo.get("/review").json() == []
@@ -172,7 +178,7 @@ def test_index_is_rebuilt_after_the_disk_is_wiped(demo, ai):
     rag.drop_course(demo.course_id)
     ai.queue = ["An epoch [intro_to_ml.pdf, p. 4]."]
     r = demo.post(f"/courses/{demo.course_id}/ask", json={"question": "What is one full pass called an epoch?"}).json()
-    assert r["citations"] == [{"source": "intro_to_ml.pdf", "page": 4}]
+    assert [(c["source"], c["page"]) for c in r["citations"]] == [("intro_to_ml.pdf", 4)]
 
 
 def test_old_guests_are_purged_and_accounts_can_be_deleted(demo, client):

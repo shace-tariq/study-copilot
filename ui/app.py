@@ -21,10 +21,30 @@ except FileNotFoundError:
 
 from client import ApiError, call, delete, get, post  # noqa: E402
 
-st.set_page_config(page_title="Study assistant", page_icon="📗", layout="centered")
+st.set_page_config(page_title="Study assistant", page_icon=":material/menu_book:", layout="centered")
 S = st.session_state
 
 st.markdown("""<style>
+[data-testid=stSidebar] [role=radiogroup]{gap:.15rem;width:100%}
+[data-testid=stSidebar] [role=radiogroup] label{width:100%;padding:.45rem .7rem;border-radius:.5rem;cursor:pointer}
+[data-testid=stSidebar] [role=radiogroup] label:hover{background:#dfe6de}
+[data-testid=stSidebar] [role=radiogroup] label:has(input:checked){background:#1f6f78}
+[data-testid=stSidebar] [role=radiogroup] label:has(input:checked) *{color:#fff}
+[data-testid=stSidebar] [role=radiogroup] label:has(input:focus-visible){outline:2px solid #c9772b}
+[data-testid=stSidebar] [role=radiogroup]>div{width:100%}
+[data-testid=stSidebar] [role=radiogroup] label>div>div:first-child:not(:has(p)){display:none}
+[data-testid=stMainBlockContainer]{padding-top:3.2rem}
+.hero{font-family:"Source Serif",Georgia,serif;font-size:clamp(2.1rem,5vw,3.1rem);line-height:1.1;font-weight:700;
+  margin:0 0 .9rem;max-width:20ch;color:#1d2a2c}
+.lede{font-size:1.12rem;line-height:1.6;max-width:56ch;color:#3c4b4d;margin-bottom:.6rem}
+.sample{background:#fff;border:1px solid #d5dbd3;border-radius:.6rem;padding:1.2rem 1.4rem;color:#1d2a2c;
+  line-height:1.6}
+.sample .q{font-weight:600;margin-bottom:.35rem}
+.sample .src{margin-top:.9rem;padding-top:.8rem;border-top:1px solid #d5dbd3;font-size:.92rem;color:#3c4b4d}
+.sample mark{background:#ffe9a8;color:#1d2a2c;padding:.05rem .15rem}
+.cite{color:#1f6f78;font-weight:600;white-space:nowrap}
+.opt{padding:.35rem .7rem;border-radius:.4rem;margin:.2rem 0;color:#1d2a2c}
+.opt.right{background:#dcefe3}.opt.wrong{background:#f8dfd8}
 .card-face{border:1px solid #d5dbd3;border-left:5px solid #1f6f78;background:#fff;border-radius:.5rem;
   padding:2rem 1.6rem;font-size:1.25rem;line-height:1.5;min-height:7rem;margin-bottom:.8rem;
   color:#1d2a2c;overflow-wrap:anywhere}
@@ -33,7 +53,7 @@ st.markdown("""<style>
 
 
 def plural(n: int, word: str) -> str:
-    return f"{n} {word}" if n == 1 else f"{n} {word[:-1] + 'ies' if word.endswith('y') else word + 's'}"
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
 def tz() -> str:
@@ -52,22 +72,28 @@ def attempt(fn, *args, spinner: str | None = None, **kw):
         return None
 
 
-def source_popover(course_id: int, source: str, page: int, quote: str = "", key: str = "") -> None:
-    """A button that opens the cited page. The page is only fetched when asked for."""
-    if not source:
+@st.dialog("From your notes", width="large")
+def page_dialog(course_id: int, source: str, page: int, quote: str) -> None:
+    st.caption(f"{source}, page {page}")
+    try:
+        got = get(f"/courses/{course_id}/page", source=source, page=page, quote=quote)
+    except ApiError as e:
+        st.info(str(e))
         return
-    with st.popover(f"📄 {source}, p. {page}"):
-        if quote:
-            st.markdown(f"> {quote}")
-        if st.button("Show the page", key=f"pg-{key}-{source}-{page}"):
-            try:
-                got = get(f"/courses/{course_id}/page", source=source, page=page)
-                if isinstance(got, bytes):
-                    st.image(got)
-                else:
-                    st.write(got["text"])
-            except ApiError as e:
-                st.info(str(e))
+    if isinstance(got, bytes):
+        st.image(got, width="stretch")
+        return
+    text = html.escape(got["text"])
+    if quote:
+        text = text.replace(html.escape(quote), f"<mark>{html.escape(quote)}</mark>")
+    st.markdown(f"<div class='sample'>{text}</div>", unsafe_allow_html=True)
+
+
+def source_button(course_id: int, source: str, page: int, quote: str = "", key: str = "") -> None:
+    """Opens the cited page with the supporting sentence highlighted."""
+    if source and st.button(f"{source}, p. {page}", icon=":material/find_in_page:", key=f"pg-{key}-{source}-{page}",
+                            help="See the page"):
+        page_dialog(course_id, source, page, quote)
 
 
 # ---------- login ----------
@@ -78,13 +104,27 @@ def sign_in(result: dict) -> None:
 
 
 def login_view() -> None:
-    st.title("Study assistant")
-    st.write("Upload your lecture notes. Ask questions and get answers that point to the page, "
-             "test yourself with quizzes, and review flashcards on the day you're about to forget them.")
-    if st.button("Try it with a sample course", type="primary"):
+    st.markdown("<div class='hero'>Turn lecture notes into answers you can check</div>"
+                "<div class='lede'>Upload your notes and ask anything. Every answer opens the page it came from. "
+                "Then test yourself with quizzes, and review flashcards on the day you'd start to forget them.</div>",
+                unsafe_allow_html=True)
+    if st.button("Try it with a sample course", type="primary", icon=":material/play_arrow:"):
         if r := attempt(post, "/auth/demo", {"timezone": tz()}, spinner="Setting up your sample course..."):
             sign_in(r)
-    st.caption("No sign-up. The guest account is yours alone and is deleted after a day.")
+    st.caption("No sign-up. You get a private guest account that is deleted after a day.")
+    st.markdown("""<div class='sample' role='img' aria-label='Example of an answer with its source'>
+<div class='q'>What happens if the learning rate is too high?</div>
+The loss jumps around or even grows instead of settling. <span class='cite'>intro_to_ml.pdf, p. 4</span>
+<div class='src'>The size of the step is set by the learning rate. <mark>If the learning rate is too high, the loss
+jumps around or even grows.</mark> If it is too low, training is stable but painfully slow.</div></div>""",
+                unsafe_allow_html=True)
+    st.write("")
+    for col, icon, title, text in zip(st.columns(3), ["fact_check", "quiz", "event_repeat"],
+                                      ["Answers with proof", "Quizzes that hold up", "Reviews on schedule"],
+                                      ["If your notes don't cover it, the app says so instead of guessing.",
+                                       "A question is only kept if its source sentence is really in your notes.",
+                                       "Spaced repetition decides which cards you see today."]):
+        col.markdown(f":material/{icon}: **{title}**  \n{text}")
     st.divider()
     login, register = st.tabs(["Log in", "Create an account"])
     for tab, path, label in [(login, "/auth/login", "Log in"), (register, "/auth/register", "Create account")]:
@@ -99,9 +139,29 @@ def login_view() -> None:
 
 # ---------- pages ----------
 
+def go(page: str, **state) -> None:
+    S.page = page
+    for k, v in state.items():
+        S[k] = v
+
+
+def first_steps(course) -> None:
+    """What to try in the demo, in the order that shows the app best."""
+    with st.container(border=True):
+        st.markdown("**New here? Three things to try**")
+        a, b, c = st.columns(3)
+        a.button("Ask the notes", icon=":material/chat:", width="stretch", on_click=go, args=("Ask",))
+        b.button("Take the quiz", icon=":material/quiz:", width="stretch", on_click=go, args=("Quizzes",))
+        c.button("Review cards", icon=":material/style:", width="stretch",
+                 on_click=lambda: start_review(course["id"]))
+        st.caption("This course is made-up lecture notes. You can upload your own PDF under Notes.")
+
+
 def today_page(course, courses) -> None:
     s = get("/stats")
     st.title("Today")
+    if S.user["is_guest"]:
+        first_steps(course)
     a, b, c = st.columns(3)
     a.metric("Cards due", s["due"])
     b.metric("Day streak", s["streak"])
@@ -116,8 +176,11 @@ def today_page(course, courses) -> None:
     st.subheader("Your courses")
     for c in courses:
         with st.container(border=True):
-            st.markdown(f"**{c['name']}**")
-            st.caption(f"{plural(c['documents'], 'note')} · {plural(c['decks'], 'deck')} · "
+            left, right = st.columns([5, 1], vertical_alignment="center")
+            right.button("Open", key=f"open-{c['id']}", width="stretch", on_click=go, args=("Notes",),
+                         kwargs={"course_id": c["id"]})
+            left.markdown(f"**{c['name']}**")
+            left.caption(f"{plural(c['documents'], 'note')} · {plural(c['decks'], 'deck')} · "
                        f"{c['quizzes']} {'quiz' if c['quizzes'] == 1 else 'quizzes'} · {c['due']} due")
 
 
@@ -156,6 +219,12 @@ def notes_page(course, _) -> None:
                         st.rerun()
 
 
+AVATARS = {"user": ":material/person:", "assistant": ":material/menu_book:"}
+SAMPLE_QUESTIONS = ["What happens if the learning rate is too high?",
+                    "Should a cancer test favour precision or recall?",
+                    "Who invented the random forest?"]
+
+
 def ask_page(course, _) -> None:
     st.title("Ask your notes")
     cid = course["id"]
@@ -163,18 +232,24 @@ def ask_page(course, _) -> None:
     if not course["documents"]:
         st.info("Add notes to this course first.")
         return
+    picked = None
     if not chat:
         st.caption("Every answer points to a page. If your notes don't cover it, you'll be told so.")
+        if S.user["is_guest"] and course["name"] == "Intro to Machine Learning":
+            st.markdown("**Try one of these.** The last one isn't in the notes.")
+            for sample in SAMPLE_QUESTIONS:
+                if st.button(sample, key=f"sq-{sample}", icon=":material/arrow_forward:"):
+                    picked = sample
     for i, m in enumerate(chat):
-        with st.chat_message(m["role"]):
+        with st.chat_message(m["role"], avatar=AVATARS[m["role"]]):
             st.markdown(m["content"])
             for c in m.get("citations", []):
-                source_popover(cid, c["source"], c["page"], key=f"a{i}")
-    if q := st.chat_input("Ask about your notes"):
-        with st.chat_message("user"):
+                source_button(cid, c["source"], c["page"], c["quote"], key=f"a{i}")
+    if q := (st.chat_input("Ask about your notes") or picked):
+        with st.chat_message("user", avatar=AVATARS["user"]):
             st.markdown(q)
         history = [{"role": m["role"], "content": m["content"]} for m in chat[-4:]]
-        with st.chat_message("assistant"):
+        with st.chat_message("assistant", avatar=AVATARS["assistant"]):
             r = attempt(post, f"/courses/{cid}/ask", {"question": q, "history": history}, spinner="Reading...")
         if r:
             chat += [{"role": "user", "content": q},
@@ -185,6 +260,10 @@ def ask_page(course, _) -> None:
 def start_review(course_id) -> None:
     S.review = {"cards": get("/review", **({"course_id": course_id} if course_id else {})), "done": 0, "show": False}
     S.page = "Flashcards"
+
+
+def days_label(n: int) -> str:
+    return plural(n, "day") if n < 31 else plural(round(n / 30), "month")
 
 
 def review_view() -> None:
@@ -216,11 +295,16 @@ def review_view() -> None:
                     r["cards"].pop(0)
                     r["show"] = False
                     if quality < 3:
+                        card["next_days"] = dict.fromkeys(card["next_days"], 1)  # practice won't move it past tomorrow
                         r["cards"].append(card)  # practise again at the end of this session
                     else:
                         r["done"] += 1
                     st.rerun()
-        source_popover(card["course_id"], card["source"], card["page"], card["quote"], key=f"c{card['id']}")
+        # JSON turns the number keys into strings. Hard, Good and Easy share this gap: SM-2 lets them change later ones.
+        days = card["next_days"]["4"]
+        st.caption("Next review: " + ("tomorrow, whichever you pick." if days == 1 else
+                                      f"tomorrow if you forgot, otherwise in {days_label(days)}."))
+        source_button(card["course_id"], card["source"], card["page"], card["quote"], key=f"c{card['id']}")
     if st.button("Stop for now", type="tertiary"):
         del S.review
         st.rerun()
@@ -322,23 +406,37 @@ def take_quiz() -> None:
                 body = {"answers": {str(k): v or "" for k, v in answers.items()}}
                 if r := attempt(post, f"/quizzes/{quiz['id']}/attempts", body, spinner="Checking..."):
                     S.quiz["result"] = r
+                    S.to_top = True
                     st.rerun()
     else:
-        st.metric("Score", "–" if result["score"] is None else f"{result['score']:.0%}")
+        if S.pop("to_top", False):  # the submit button is at the bottom, the score at the top
+            st.html("<script>document.querySelector('[data-testid=stMain]').scrollTo(0, 0)</script>",
+                    unsafe_allow_javascript=True)
+        got = sum(r["score"] == 1 for r in result["results"])
+        a, b = st.columns(2)
+        a.metric("Score", "–" if result["score"] is None else f"{result['score']:.0%}")
+        b.metric("Fully correct", f"{got} of {len(result['results'])}")
         if result["ungraded"]:
             st.caption(f"{plural(result['ungraded'], 'written answer')} could not be graded and doesn't count.")
         for n, r in enumerate(result["results"], 1):
-            mark = {1.0: "✅", 0.5: "🟡", 0.0: "❌", None: "➖"}[r["score"]]
+            mark = {1.0: ":green[:material/check_circle:]", 0.5: ":orange[:material/contrast:]",
+                    0.0: ":red[:material/cancel:]", None: ":gray[:material/help:]"}[r["score"]]
             with st.container(border=True):
                 st.markdown(f"{mark} **{n}. {r['question']}**")
-                st.write(f"Your answer: {r['your_answer'] or 'none'}")
-                if r["score"] != 1 or r["type"] == "short":
+                if r["type"] == "mcq":
+                    rows = [(r["answer"], "right", "Correct answer")]
+                    if r["score"] != 1:
+                        rows.insert(0, (r["your_answer"] or "No answer", "wrong", "Your answer"))
+                    st.markdown("".join(f"<div class='opt {cls}'>{who}: {html.escape(text)}</div>"
+                                        for text, cls, who in rows), unsafe_allow_html=True)
+                else:
+                    st.write(f"Your answer: {r['your_answer'] or 'none'}")
                     st.write(f"Reference answer: {r['answer']}")
                 if r["feedback"]:
                     st.write(r["feedback"])
                 if r["explanation"]:
                     st.caption(r["explanation"])
-                source_popover(quiz["course_id"], r["source"], r["page"], r["quote"], key=f"r{n}")
+                source_button(quiz["course_id"], r["source"], r["page"], r["quote"], key=f"r{n}")
         if any(r["score"] is not None and r["score"] < 1 for r in result["results"]):
             if st.button("Turn my mistakes into flashcards", type="primary"):
                 if r := attempt(post, f"/attempts/{result['id']}/cards"):
@@ -377,6 +475,11 @@ PAGES = {"Today": today_page, "Notes": notes_page, "Ask": ask_page, "Quizzes": q
          "Progress": progress_page}
 
 
+ICONS = {"Today": "today", "Notes": "description", "Ask": "chat", "Quizzes": "quiz", "Flashcards": "style",
+         "Progress": "monitoring"}
+REPO = "https://github.com/shace-tariq/study-copilot"
+
+
 def main() -> None:
     if "token" not in S:
         login_view()
@@ -392,7 +495,12 @@ def main() -> None:
             cid = st.selectbox("Course", ids, key="course_id", on_change=lambda: S.pop("quiz", None),
                                format_func=lambda i: next(c["name"] for c in courses if c["id"] == i))
             course = next(c for c in courses if c["id"] == cid)
-            st.radio("Go to", list(PAGES), key="page", label_visibility="collapsed")
+            st.radio("Go to", list(PAGES), key="page", label_visibility="collapsed",
+                     format_func=lambda p: f":material/{ICONS[p]}: {p}",
+                 on_change=lambda: S.update(close_menu=True))
+        if S.pop("close_menu", False):  # on a phone the open menu covers the page just picked
+            st.html("<script>if (innerWidth < 768) document.querySelector("
+                    "'[data-testid=stSidebarCollapseButton] button')?.click()</script>", unsafe_allow_javascript=True)
         with st.popover("New course", width="stretch"):
             name = st.text_input("Course name", max_chars=120)
             if st.button("Create", disabled=not name.strip()):
@@ -407,6 +515,7 @@ def main() -> None:
                         st.rerun()
         st.divider()
         st.caption("Guest account, deleted after a day" if S.user["is_guest"] else S.user["email"])
+        st.caption(f"[Source code]({REPO})")
         if st.button("Log out", type="tertiary"):
             attempt(post, "/auth/logout")
             S.clear()

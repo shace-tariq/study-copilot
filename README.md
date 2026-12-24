@@ -3,7 +3,7 @@
 Upload your lecture notes. Ask questions and get answers that point to the exact page, test yourself with
 generated quizzes, and review flashcards on the day you are about to forget them.
 
-![Asking a question and opening the cited page](docs/img/ask.png)
+![The front page, with a sample answer and its source](docs/img/home.png)
 
 **Code:** [shace-tariq/study-copilot](https://github.com/shace-tariq/study-copilot) · [![CI](https://github.com/shace-tariq/study-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/shace-tariq/study-copilot/actions/workflows/ci.yml)
 
@@ -20,15 +20,17 @@ This is the capstone of a five-project portfolio. It puts the other four to work
 
 ## What it does
 
-- **Cited Q&A.** Every answer names its page, and clicking it shows the page. If the notes don't cover the
-  question, the app says so.
+- **Cited Q&A.** Every answer names its page, and clicking it opens the page with the matching sentence
+  highlighted. If the notes don't cover the question, the app says so.
 - **Quizzes** at three levels, multiple choice and written. Written answers are graded with feedback, and
   mistakes turn into flashcards with one click.
 - **Flashcards with spaced repetition** (SM-2), due by calendar day in your own time zone.
 - **Subject tags** for uploaded notes, accounts, saved decks, review history and progress charts.
 
-| Quiz results | Flashcard review |
+| A cited page | Today |
 |---|---|
+| ![The cited page with the source sentence highlighted](docs/img/ask.png) | ![Cards due and courses](docs/img/today.png) |
+| **Quiz results** | **Flashcard review** |
 | ![Quiz results](docs/img/quiz.png) | ![Flashcard review](docs/img/review.png) |
 
 ## The interesting part: generated questions are checked by code

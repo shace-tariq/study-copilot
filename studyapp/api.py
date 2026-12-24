@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import threading
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -37,6 +38,7 @@ bearer = HTTPBearer(auto_error=False)
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    threading.Thread(target=rag.warm_up, daemon=True).start()
     yield
 
 
@@ -300,9 +302,9 @@ def delete_document(doc_id: int, user: User = Depends(current_user), db: Session
 
 
 @app.get("/courses/{course_id}/page")
-def show_page(course_id: int, source: str, page: int, user: User = Depends(current_user),
+def show_page(course_id: int, source: str, page: int, quote: str = "", user: User = Depends(current_user),
               db: Session = Depends(get_db)):
-    """A cited page: PNG for a PDF, its text otherwise (or when the PDF is no longer on disk)."""
+    """A cited page: a PNG with `quote` highlighted, or its text if there is no PDF on disk."""
     course = own(db, Course, course_id, user)
     doc = next((d for d in course.documents if d.filename == source), None)
     row = next((p for p in doc.pages if p.number == page), None) if doc else None
@@ -310,8 +312,7 @@ def show_page(course_id: int, source: str, page: int, user: User = Depends(curre
         raise HTTPException(404, "That page is no longer in this course.")
     path = doc_path(doc)
     if path.suffix.lower() == ".pdf" and path.exists():
-        from ragdocs.viewer import render_page
-        return RawResponse(render_page(path, page), media_type="image/png")
+        return RawResponse(rag.page_image(path, page, quote[:1000]), media_type="image/png")
     return {"text": row.text}
 
 
@@ -335,7 +336,7 @@ def ask(course_id: int, body: AskIn, user: User = Depends(current_user), db: Ses
         raise HTTPException(409, "Add some notes to this course first.")
     a = rag.answer(course, body.question, llm.as_client("ask", "low"), [t.model_dump() for t in body.history])
     return {"answer": a.text, "refused": a.refused, "model": a.model,
-            "citations": [{"source": s, "page": p} for s, p in a.citations],
+            "citations": [{"source": s, "page": p, "quote": rag.supporting_sentence(a, s, p)} for s, p in a.citations],
             "passages": [{"source": h["source"], "page": h["page"], "text": h["text"],
                           "score": h.get("rerank_score")} for h in a.sources]}
 
@@ -358,6 +359,12 @@ class ManualCard(BaseModel):
 
 class ReviewIn(BaseModel):
     quality: int = Field(ge=0, le=5)
+
+
+def _next_days(c: Card, today: date) -> dict[int, int]:
+    """Days until the card comes back, for each answer button."""
+    s = srs.Schedule(c.ease, c.interval_days, c.repetitions)
+    return {q: (srs.review(s, c.due, today, q)[1] - today).days for q in (1, 3, 4, 5)}
 
 
 def _card(c: Card) -> dict:
@@ -426,7 +433,9 @@ def due_cards(course_id: int | None = None, user: User = Depends(current_user), 
                                                                         Card.due <= today_for(user))
     if course_id is not None:
         q = q.where(Course.id == course_id)
-    return [{**_card(c), "course_id": cid} for c, cid in db.execute(q.order_by(Card.due, Card.id))]
+    today = today_for(user)
+    return [{**_card(c), "course_id": cid, "next_days": _next_days(c, today)}
+            for c, cid in db.execute(q.order_by(Card.due, Card.id))]
 
 
 @app.post("/cards/{card_id}/review")

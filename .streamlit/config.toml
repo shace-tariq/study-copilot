@@ -6,7 +6,8 @@ textColor = "#1d2a2c"
 borderColor = "#d5dbd3"
 showWidgetBorder = true
 baseRadius = "0.5rem"
-headingFont = "Georgia, 'Noto Serif', serif"
+linkColor = "#1f6f78"
+headingFont = "serif"
 chartCategoricalColors = ["#1f6f78", "#c9772b"]
 
 [server]

@@ -4,6 +4,7 @@ Each course gets its own Chroma collection, so a search can never return another
 """
 from __future__ import annotations
 
+import logging
 import re
 import threading
 from dataclasses import replace
@@ -20,17 +21,32 @@ from ragdocs.store import VectorStore
 from .config import config
 from .db import Course, Document
 
+log = logging.getLogger(__name__)
 TEXT_PAGE_WORDS = 350
 _lock = threading.Lock()  # one index write at a time; Chroma's on-disk store is single-writer
 
 
+_load_lock = threading.Lock()  # or a request during warm_up() would load a second copy
+
+
 # Tests replace these two with tiny fakes.
 def embedder():
-    return get_embedder(rag_settings.embed_model)
+    with _load_lock:
+        return get_embedder(rag_settings.embed_model)
 
 
 def reranker():
-    return get_reranker(rag_settings.rerank_model)
+    with _load_lock:
+        return get_reranker(rag_settings.rerank_model)
+
+
+def warm_up() -> None:
+    """Load both models at start-up, so the first visitor doesn't wait for them."""
+    try:
+        embedder().embed_query("warm up")
+        reranker().score("warm up", ["warm up"])
+    except Exception:  # e.g. no network for the download: the first real request will report it
+        log.exception("Could not load the search models")
 
 
 def _cfg(course_id: int):
@@ -111,6 +127,33 @@ def drop_course(course_id: int) -> None:
 def search(course: Course, query: str, k: int | None = None) -> list[dict]:
     ensure_index(course)
     return retrieve(query, k, cfg=_cfg(course.id), embedder=embedder(), reranker=reranker(), store=_store(course.id))
+
+
+def page_image(path: Path, page: int, quote: str = "") -> bytes:
+    """The page as PNG, with `quote` marked if it can be found."""
+    import pymupdf
+    with pymupdf.open(path) as doc:
+        p = doc[page - 1]
+        if quote:
+            for quad in p.search_for(quote, quads=True):
+                p.add_highlight_annot(quad)
+        return p.get_pixmap(matrix=pymupdf.Matrix(1.8, 1.8)).tobytes("png")
+
+
+def supporting_sentence(a: Answer, source: str, page: int) -> str:
+    """The sentence on a cited page that shares most words with the claim citing it.
+
+    A reading aid for the page view, not a check: citations are validated in ragdocs.
+    """
+    def words(s: str) -> set[str]:
+        return {w for w in re.findall(r"\w+", s.lower()) if len(w) > 3}
+
+    before = re.split(rf"\[{re.escape(source)},\s*p\.\s*{page}\]", a.text)[0]
+    claim = words(re.split(r"\]|\n|(?<=[.!?])\s", before.strip())[-1]) or words(before)
+    sentences = [s for h in a.sources if (h["source"], h["page"]) == (source, page)
+                 for s in re.split(r"(?<=[.!?])\s+", h["text"])]
+    best = max(sentences, key=lambda s: len(claim & words(s)), default="")
+    return best if len(claim & words(best)) >= 2 else ""
 
 
 def answer(course: Course, question: str, client, history: list[dict], hits: list[dict] | None = None) -> Answer:
