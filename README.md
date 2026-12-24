@@ -74,7 +74,8 @@ API docs are at http://localhost:8100/docs.
 
 ### Urdu notes
 
-Start project 4 and set `CLASSIFIER_URL=http://localhost:8000`. Notes in Urdu script are then tagged by its
+Set `CLASSIFIER_URL` to project 4's API: `https://urdu-classifier-api.onrender.com`, or
+`http://localhost:8000` if you run it yourself. Notes in Urdu script are then tagged by its
 classifier. It was trained on news, so it knows four subjects: business, entertainment, science and technology,
 and sports. If it is down, uploads still work and the note stays untagged.
 

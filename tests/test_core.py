@@ -138,6 +138,16 @@ def test_urdu_notes_use_the_classifier(monkeypatch):
     assert tagging.tag_note(URDU, llm=None) is None
 
 
+def test_login_wakes_a_sleeping_classifier(monkeypatch, client):
+    import threading
+    woken = threading.Event()
+    client.post("/auth/demo", json={})  # no classifier configured: nothing to wake
+    monkeypatch.setattr(tagging, "config", NS(classifier_url="http://clf"))
+    monkeypatch.setattr(httpx, "get", lambda url, **kw: woken.set() if url == "http://clf/health" else None)
+    client.post("/auth/demo", json={})
+    assert woken.wait(5)
+
+
 def test_classifier_trouble_never_raises(monkeypatch):
     for resp in (httpx.Response(503), httpx.Response(200, text="oops"), httpx.Response(200, json=[1])):
         _classifier(monkeypatch, lambda r, resp=resp: resp)

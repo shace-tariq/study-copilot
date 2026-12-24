@@ -7,6 +7,7 @@ Tagging is a nicety, so no failure here may block an upload: the note just stays
 from __future__ import annotations
 
 import logging
+import threading
 from dataclasses import dataclass
 from typing import Literal
 
@@ -39,6 +40,20 @@ def is_urdu(text: str) -> bool:
     letters = [c for c in text if c.isalpha()]
     arabic = sum("\u0600" <= c <= "\u06ff" or "\u0750" <= c <= "\u077f" or "\ufb50" <= c <= "\ufeff" for c in letters)
     return bool(letters) and arabic / len(letters) > 0.6
+
+
+def wake_classifier() -> None:
+    """Ping the classifier in the background at login: a free host may need a minute or two to wake up,
+    far longer than an upload should wait for a tag."""
+    if not config.classifier_url:
+        return
+
+    def ping():
+        try:
+            httpx.get(f"{config.classifier_url}/health", timeout=150)
+        except httpx.HTTPError as e:
+            log.info("classifier did not wake up: %s", e)
+    threading.Thread(target=ping, daemon=True).start()
 
 
 def classify_urdu(text: str) -> Tag | None:

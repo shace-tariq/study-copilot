@@ -77,5 +77,11 @@ Pick one. The caps below limit what a public demo can spend.
 
 ## Urdu tags (optional)
 
-Deploy project 4's API somewhere reachable and set `CLASSIFIER_URL` to its address. It has no login, so anyone who
-knows the address can call it.
+Project 4's API is live. Add this line to the app's secrets:
+
+```toml
+CLASSIFIER_URL = "https://urdu-classifier-api.onrender.com"
+```
+
+It runs on a free host that sleeps when idle and can take a minute or two to wake up. The app pings it at login, so
+it is usually ready by the first upload. If it isn't, the upload still works and the note stays untagged.

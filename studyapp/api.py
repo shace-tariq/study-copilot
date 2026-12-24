@@ -27,7 +27,7 @@ from .db import (Attempt, Card, Course, Deck, Document, LLMCall, LoginSession, P
 from .generate import generate_cards, generate_quiz, pick_passages
 from .grading import grade
 from .llm import LLM, LLMError, cost_usd
-from .tagging import tag_note
+from .tagging import tag_note, wake_classifier
 
 EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 throttle = security.Throttle()
@@ -142,6 +142,7 @@ def login(body: Credentials, db: Session = Depends(get_db)):
         throttle.fail(body.email)
         raise HTTPException(401, "Wrong email or password.")
     throttle.clear(body.email)
+    wake_classifier()
     if body.timezone != "UTC" and body.timezone != user.timezone:
         user.timezone = body.timezone
         db.commit()
@@ -152,6 +153,7 @@ def login(body: Credentials, db: Session = Depends(get_db)):
 def demo(body: Tz, db: Session = Depends(get_db)):
     """A private guest account filled with a sample course. No sign-up, removed after a day."""
     _purge_guests(db)
+    wake_classifier()
     user = seed.create_guest(db, body.timezone, today=datetime.now(ZoneInfo(body.timezone)).date(),
                              upload_dir=user_dir)
     return {"token": security.start_session(db, user, config.guest_hours), "user": _me(user)}
