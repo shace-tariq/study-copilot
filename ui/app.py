@@ -497,9 +497,10 @@ def main() -> None:
             course = next(c for c in courses if c["id"] == cid)
             st.radio("Go to", list(PAGES), key="page", label_visibility="collapsed",
                      format_func=lambda p: f":material/{ICONS[p]}: {p}",
-                 on_change=lambda: S.update(close_menu=True))
+                 on_change=lambda: S.update(close_menu=True, nav_count=S.get("nav_count", 0) + 1))
         if S.pop("close_menu", False):  # on a phone the open menu covers the page just picked
-            st.html("<script>if (innerWidth < 768) document.querySelector("
+            # The number makes each script different: an unchanged one is not run again.
+            st.html(f"<script>/* {S.nav_count} */ if (innerWidth < 768) document.querySelector("
                     "'[data-testid=stSidebarCollapseButton] button')?.click()</script>", unsafe_allow_javascript=True)
         with st.popover("New course", width="stretch"):
             name = st.text_input("Course name", max_chars=120)
