@@ -224,3 +224,14 @@ def test_our_defaults_reach_ragdocs_whatever_is_imported_first():
     code = "from studyapp import rag; print(rag.rag_settings.rerank_model)"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, check=True)
     assert "MiniLM" in out.stdout
+
+
+def test_provider_follows_the_key(monkeypatch):
+    from studyapp.providers import default_provider
+    for name in ("LLM_PROVIDER", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "LLM_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    assert default_provider() == "anthropic"
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    assert default_provider() == "gemini"
+    monkeypatch.setenv("LLM_PROVIDER", "Anthropic")
+    assert default_provider() == "anthropic"

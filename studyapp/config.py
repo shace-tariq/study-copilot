@@ -6,13 +6,13 @@ from pathlib import Path
 from . import ROOT
 from ragdocs.env import load_env
 
-from .providers import DEFAULT_MODELS
+from .providers import DEFAULT_MODELS, default_provider
 
 load_env(ROOT / ".env")
 # As accurate as project 1's default (bge-reranker-base) on eval/questions.jsonl, 5x faster and 12x smaller.
 os.environ.setdefault("RAG_RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
 
-_PROVIDER = (os.getenv("LLM_PROVIDER") or "anthropic").lower()
+_PROVIDER = default_provider()
 if _PROVIDER not in DEFAULT_MODELS:
     raise SystemExit(f"LLM_PROVIDER must be one of {', '.join(DEFAULT_MODELS)}, not {_PROVIDER!r}")
 

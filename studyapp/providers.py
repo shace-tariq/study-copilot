@@ -1,6 +1,6 @@
-"""Model providers behind one small interface. LLM_PROVIDER picks one:
+"""Model providers behind one small interface. LLM_PROVIDER picks one, or else whichever key is set:
 
-- anthropic (default): Claude. Haiku for Q&A, cards and tags; Sonnet for quizzes and grading.
+- anthropic: Claude. Haiku for Q&A, cards and tags; Sonnet for quizzes and grading.
 - gemini: Google's free tier, for a demo that costs nothing.
 - openai_compatible: any endpoint that speaks the OpenAI chat API with JSON schema output
   (Groq, OpenRouter, a local Ollama ...). Set LLM_BASE_URL, FAST_MODEL and SMART_MODEL.
@@ -122,11 +122,18 @@ DEFAULT_MODELS = {
 KEY_NAMES = {"anthropic": "ANTHROPIC_API_KEY", "gemini": "GEMINI_API_KEY", "openai_compatible": "LLM_API_KEY"}
 
 
+def default_provider() -> str:
+    """LLM_PROVIDER, or the provider whose key is set."""
+    if name := os.getenv("LLM_PROVIDER"):
+        return name.strip().lower()
+    return next((name for name, key in KEY_NAMES.items() if os.getenv(key)), "anthropic")
+
+
 def make_provider(name: str) -> Provider:
     key_name = KEY_NAMES[name]
     key = os.getenv(key_name, "")
     if not key:
-        raise LLMError(f"This needs an AI key. Set {key_name} and restart.", 503)
+        raise LLMError(f"This needs an AI key. Add {key_name} to the app's secrets or .env, then restart it.", 503)
     if name == "anthropic":
         return AnthropicProvider()
     base_url = GEMINI_URL if name == "gemini" else os.getenv("LLM_BASE_URL", "")

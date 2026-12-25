@@ -8,6 +8,7 @@ import logging
 import re
 import threading
 from dataclasses import replace
+from functools import lru_cache
 from pathlib import Path
 
 from ragdocs.answer import Answer, answer_question
@@ -40,10 +41,10 @@ def reranker():
         return get_reranker(rag_settings.rerank_model)
 
 
-def warm_up() -> None:
-    """Load both models at start-up, so the first visitor doesn't wait for them."""
+def warm_up(sample: Document) -> None:
+    """Load both models and embed the sample course at start-up, so no visitor waits for that."""
     try:
-        embedder().embed_query("warm up")
+        _embed_once(tuple(c.text for c in _chunks(sample)))
         reranker().score("warm up", ["warm up"])
     except Exception:  # e.g. no network for the download: the first real request will report it
         log.exception("Could not load the search models")
@@ -87,21 +88,32 @@ def read_pages(path: Path) -> list[tuple[int, str]]:
     return _text_pages(path.read_text(encoding="utf-8-sig", errors="replace"))
 
 
-def _index(store: VectorStore, doc: Document) -> int:
-    chunks = [
+def _chunks(doc: Document) -> list[Chunk]:
+    return [
         Chunk(_chunk_id(doc.filename, p.number, i, piece), piece, doc.filename, p.number, i)
         for p in doc.pages
         for i, piece in enumerate(split_words(p.text, rag_settings.chunk_words, rag_settings.chunk_overlap))
     ]
+
+
+@lru_cache(maxsize=1)
+def _embed_once(texts: tuple[str, ...]) -> list[list[float]]:
+    return embedder().embed_documents(list(texts))
+
+
+def _index(store: VectorStore, doc: Document, sample: bool = False) -> int:
+    chunks = _chunks(doc)
     store.delete_source(doc.filename)
     if chunks:
-        store.add(chunks, embedder().embed_documents([c.text for c in chunks]))
+        texts = [c.text for c in chunks]
+        store.add(chunks, _embed_once(tuple(texts)) if sample else embedder().embed_documents(texts))
     return len(chunks)
 
 
-def index_document(doc: Document) -> int:
+def index_document(doc: Document, sample: bool = False) -> int:
+    """`sample` marks the built-in course, whose embeddings are computed once and reused for every guest."""
     with _lock:
-        return _index(_store(doc.course_id), doc)
+        return _index(_store(doc.course_id), doc, sample)
 
 
 def ensure_index(course: Course) -> None:

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response as RawResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, field_validator
@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from . import rag, security, seed, srs
 from .config import config
 from .db import (Attempt, Card, Course, Deck, Document, LLMCall, LoginSession, Page, Question, Quiz, Response, Review,
-                 User, get_db, init_db, utcnow)
+                 SessionLocal, User, get_db, init_db, utcnow)
 from .generate import generate_cards, generate_quiz, pick_passages
 from .grading import grade
 from .llm import LLM, LLMError, cost_usd
@@ -38,7 +38,7 @@ bearer = HTTPBearer(auto_error=False)
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
-    threading.Thread(target=rag.warm_up, daemon=True).start()
+    threading.Thread(target=seed.warm_up, daemon=True).start()
     yield
 
 
@@ -152,22 +152,23 @@ def login(body: Credentials, db: Session = Depends(get_db)):
 
 
 @app.post("/auth/demo", status_code=201)
-def demo(body: Tz, db: Session = Depends(get_db)):
+def demo(body: Tz, tasks: BackgroundTasks, db: Session = Depends(get_db)):
     """A private guest account filled with a sample course. No sign-up, removed after a day."""
-    _purge_guests(db)
+    tasks.add_task(_purge_guests)  # after the reply, so the visitor does not wait for it
     wake_classifier()
     user = seed.create_guest(db, body.timezone, today=datetime.now(ZoneInfo(body.timezone)).date(),
                              upload_dir=user_dir)
     return {"token": security.start_session(db, user, config.guest_hours), "user": _me(user)}
 
 
-def _purge_guests(db: Session) -> None:
+def _purge_guests() -> None:
     cutoff = utcnow() - timedelta(hours=config.guest_hours)
-    for guest in db.scalars(select(User).where(User.is_guest, User.created_at < cutoff)).all():
-        _delete_user(db, guest)
-    for s in db.scalars(select(LoginSession).where(LoginSession.expires_at < utcnow())).all():
-        db.delete(s)
-    db.commit()
+    with SessionLocal() as db:
+        for guest in db.scalars(select(User).where(User.is_guest, User.created_at < cutoff)).all():
+            _delete_user(db, guest)
+        for s in db.scalars(select(LoginSession).where(LoginSession.expires_at < utcnow())).all():
+            db.delete(s)
+        db.commit()
 
 
 def _delete_user(db: Session, user: User) -> None:

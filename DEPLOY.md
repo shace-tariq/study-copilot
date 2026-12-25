@@ -51,6 +51,7 @@ Pick one. The caps below limit what a public demo can spend.
    GUEST_DAILY_CALLS = "10"
    SITE_DAILY_CALLS = "200"
    ```
+   Secrets are read once, at start-up. After changing them, choose **Reboot app** from the app's menu.
 4. Deploy. The first start takes several minutes while it installs PyTorch and downloads two models.
 
 ## 3b. Hugging Face Docker Space (PRO)
