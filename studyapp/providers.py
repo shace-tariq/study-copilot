@@ -87,7 +87,7 @@ class OpenAICompatibleProvider:
     def __init__(self, base_url: str, api_key: str, key_name: str, client=None):
         import openai
         self.sdk, self.key_name = openai, key_name
-        self.client = client or openai.OpenAI(base_url=base_url, api_key=api_key)
+        self.client = client or openai.OpenAI(base_url=base_url, api_key=api_key, timeout=60, max_retries=1)
 
     def complete(self, *, model, effort, system, messages, max_tokens, schema=None) -> Reply:
         kw = {}
@@ -116,7 +116,8 @@ GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 # provider -> (fast model, smart model)
 DEFAULT_MODELS = {
     "anthropic": ("claude-haiku-5-5", "claude-sonnet-5-5"),
-    "gemini": ("gemini-3.5-flash-lite", "gemini-3.8-flash"),
+    # On the free tier the bigger gemini-3.8-flash is often overloaded: a quiz took 116 s in December 2026.
+    "gemini": ("gemini-3.5-flash-lite", "gemini-3.5-flash-lite"),
     "openai_compatible": ("", ""),
 }
 KEY_NAMES = {"anthropic": "ANTHROPIC_API_KEY", "gemini": "GEMINI_API_KEY", "openai_compatible": "LLM_API_KEY"}

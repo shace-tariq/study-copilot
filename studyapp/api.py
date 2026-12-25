@@ -209,18 +209,23 @@ def _doc(d: Document) -> dict:
 
 @app.get("/courses")
 def list_courses(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    due = dict(db.execute(
-        select(Deck.course_id, func.count()).join(Card, Card.deck_id == Deck.id).join(Course)
-        .where(Course.user_id == user.id, Card.due <= today_for(user)).group_by(Deck.course_id)).all())
-    return [{"id": c.id, "name": c.name, "documents": len(c.documents), "decks": len(c.decks),
-             "quizzes": len(c.quizzes), "due": due.get(c.id, 0)}
-            for c in db.scalars(select(Course).where(Course.user_id == user.id).order_by(Course.id))]
+    def count(model):
+        return select(func.count()).select_from(model).where(model.course_id == Course.id).scalar_subquery()
+
+    due = (select(func.count()).select_from(Card).join(Card.deck)
+           .where(Deck.course_id == Course.id, Card.due <= today_for(user)).scalar_subquery())
+    rows = db.execute(select(Course.id, Course.name, count(Document).label("documents"), count(Deck).label("decks"),
+                             count(Quiz).label("quizzes"), due.label("due"))
+                      .where(Course.user_id == user.id).order_by(Course.id))
+    return [dict(r) for r in rows.mappings()]
 
 
 @app.post("/courses", status_code=201)
 def create_course(body: CourseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = Course(user_id=user.id, name=body.name.strip() or "Untitled")
     db.add(c)
+    db.flush()
+    rag.drop_course(c.id)  # after a switch to a new database, an old index can carry the same id
     db.commit()
     return {"id": c.id, "name": c.name}
 

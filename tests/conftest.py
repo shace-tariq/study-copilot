@@ -60,7 +60,7 @@ def _env(monkeypatch):
     db.Base.metadata.drop_all(db.engine)
     db.Base.metadata.create_all(db.engine)
     api.throttle._hits.clear()
-    rag._embed_once.cache_clear()
+    rag._sample_vectors.clear()
 
 
 @pytest.fixture

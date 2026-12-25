@@ -8,7 +8,6 @@ import logging
 import re
 import threading
 from dataclasses import replace
-from functools import lru_cache
 from pathlib import Path
 
 from ragdocs.answer import Answer, answer_question
@@ -44,7 +43,8 @@ def reranker():
 def warm_up(sample: Document) -> None:
     """Load both models and embed the sample course at start-up, so no visitor waits for that."""
     try:
-        _embed_once(tuple(c.text for c in _chunks(sample)))
+        texts = [c.text for c in _chunks(sample)]
+        _sample_vectors[tuple(texts)] = embedder().embed_documents(texts)
         reranker().score("warm up", ["warm up"])
     except Exception:  # e.g. no network for the download: the first real request will report it
         log.exception("Could not load the search models")
@@ -96,24 +96,30 @@ def _chunks(doc: Document) -> list[Chunk]:
     ]
 
 
-@lru_cache(maxsize=1)
-def _embed_once(texts: tuple[str, ...]) -> list[list[float]]:
-    return embedder().embed_documents(list(texts))
+def count_chunks(doc: Document) -> int:
+    return len(_chunks(doc))
 
 
-def _index(store: VectorStore, doc: Document, sample: bool = False) -> int:
+_sample_vectors: dict[tuple[str, ...], list[list[float]]] = {}  # every guest gets the same sample course
+
+
+def _index(store: VectorStore, doc: Document) -> int:
     chunks = _chunks(doc)
     store.delete_source(doc.filename)
     if chunks:
         texts = [c.text for c in chunks]
-        store.add(chunks, _embed_once(tuple(texts)) if sample else embedder().embed_documents(texts))
+        store.add(chunks, _sample_vectors.get(tuple(texts)) or embedder().embed_documents(texts))
     return len(chunks)
 
 
-def index_document(doc: Document, sample: bool = False) -> int:
-    """`sample` marks the built-in course, whose embeddings are computed once and reused for every guest."""
+def index_document(doc: Document) -> int:
     with _lock:
-        return _index(_store(doc.course_id), doc, sample)
+        store = _store(doc.course_id)
+        if store.count() == 0:  # or ensure_index() would take this one document for a complete index
+            for other in doc.course.documents:
+                if other is not doc:
+                    _index(store, other)
+        return _index(store, doc)
 
 
 def ensure_index(course: Course) -> None:

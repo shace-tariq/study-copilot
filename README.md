@@ -7,7 +7,8 @@ generated quizzes, and review flashcards on the day you are about to forget them
 
 **Code:** [shace-tariq/study-copilot](https://github.com/shace-tariq/study-copilot) · [![CI](https://github.com/shace-tariq/study-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/shace-tariq/study-copilot/actions/workflows/ci.yml)
 
-**Live demo:** not deployed yet (see [DEPLOY.md](DEPLOY.md)). It has a one-click guest account with a sample course.
+**Live demo:** [study-copilot on Streamlit](https://study-copilot-3qebvmdni4ehg7iuodhjkc.streamlit.app/). One click opens a guest
+account with a sample course. The app sleeps when nobody visits, so the first load can take a while.
 
 This is the capstone of a five-project portfolio. It puts the other four to work:
 

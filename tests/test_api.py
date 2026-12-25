@@ -200,3 +200,15 @@ def test_old_guests_are_purged_and_accounts_can_be_deleted(demo, client):
 @pytest.mark.parametrize("tz", ["Mars/Phobos", "../etc/passwd", ""])
 def test_unknown_time_zone_falls_back(client, tz):
     assert client.post("/auth/demo", json={"timezone": tz}).json()["user"]["timezone"] == "UTC"
+
+
+def test_new_course_ignores_a_leftover_index(client, signup, ai, notes_pdf):
+    """Switching to an empty database starts ids at 1 again while the old search index is still on disk."""
+    from studyapp import rag
+    from studyapp.db import Course, Document, Page
+    old = Document(filename="secret.txt", course_id=1, pages=[Page(number=1, text="An epoch is a secret.")])
+    old.course = Course(id=1, documents=[old])
+    rag.index_document(old)
+    h = signup()
+    cid = client.post("/courses", json={"name": "ML"}, headers=h).json()["id"]
+    assert cid == 1 and rag._store(cid).count() == 0

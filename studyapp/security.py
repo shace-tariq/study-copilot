@@ -9,6 +9,7 @@ import time
 from collections import defaultdict
 from datetime import timedelta
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import LoginSession, User, utcnow
@@ -47,10 +48,8 @@ def start_session(db: Session, user: User, hours: int) -> str:
 
 
 def user_for_token(db: Session, token: str) -> User | None:
-    row = db.get(LoginSession, _digest(token))
-    if row is None or row.expires_at < utcnow():
-        return None
-    return db.get(User, row.user_id)
+    return db.scalar(select(User).join(LoginSession, LoginSession.user_id == User.id)
+                     .where(LoginSession.token_hash == _digest(token), LoginSession.expires_at >= utcnow()))
 
 
 def end_session(db: Session, token: str) -> None:
