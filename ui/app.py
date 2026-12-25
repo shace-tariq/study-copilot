@@ -158,10 +158,10 @@ def first_steps(course) -> None:
 
 
 def today_page(course, courses) -> None:
-    s = get("/stats")
     st.title("Today")
     if S.user["is_guest"]:
         first_steps(course)
+    s = get("/stats")  # after the first steps, so a visitor has something to click while it loads
     a, b, c = st.columns(3)
     a.metric("Cards due", s["due"])
     b.metric("Day streak", s["streak"])
